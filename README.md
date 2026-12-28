@@ -1,11 +1,12 @@
-# Equity research and valuation portfolio
+# Golden Oak Research Investment Club
 
-By Kush Patel, Honours Economics student at Wilfrid Laurier University. Seven companies, each with a DCF model, a research report and a pitchbook.
+Equity research from the Golden Oak Research Investment Club, co-founded by Kush Patel. Seven companies so far, each with a DCF model, a research report and a pitchbook.
 
 - `index.html`, `assets/`: the site. No build step and no dependencies.
-- `data/profile.js`: name, skills, contact details and resume link for the About page. Edit this file to update them.
+- `data/profile.js`: club details, leadership and the preparer shown on each report. Edit this file to update them.
 - `data/coverage.js` and `data/<company>.js`: figures read from the Excel models and Word summaries.
 - `files/`: Excel models, Word summaries, research reports (PDF) and pitchbooks (PowerPoint).
-- `img/`: pitchbook slide previews.
+- `img/`: logo, icons and pitchbook slide previews.
+- `fonts/`: Source Serif 4 and Inter, with their open font licences.
 
-Built with AI assistance; assumptions and conclusions reviewed by me. For educational purposes only; not investment advice.
+Prepared by Kush Patel with AI assistance; assumptions and conclusions reviewed by Kush Patel. For educational purposes only; not investment advice.

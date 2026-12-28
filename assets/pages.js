@@ -13,7 +13,7 @@ const full = y => !/^(Q\d|9M)/.test(y);
 /* ---------- loading the model tabs only when a page needs them ---------- */
 const loading = {};
 const load = id => loading[id] = loading[id] || new Promise((ok, no) => {
-  const s = document.createElement('script'); s.src = `data/${id}.js`; s.onload = ok; s.onerror = no; document.head.append(s);
+  const s = document.createElement('script'); s.src = `data/${id}.js`; s.onload = () => { if (window.DCF?.[id]) (window.SHEETS = window.SHEETS || {})[id] = window.DCF[id].sheets; ok(); }; s.onerror = no; document.head.append(s);
 });
 
 /* ---------- pieces ---------- */
@@ -34,7 +34,7 @@ function field(c, methods) {
   const x = v => (Math.min(v, top) - min) / (top - min) * 100;
   const row = r => {
     const cut = r.hi > top, l = x(r.lo), h = x(r.hi);
-    return `<div class="ffrow"><div class="fflab">${esc(r.label)}</div><div class="track">
+    return `<div class="ffrow"><div class="fflab"><span>${esc(r.label)}</span><span class="rv">${money(r.lo)} – ${money(r.hi)}</span></div><div class="track">
       <div class="bar${r.kind === 'ref' ? ' hist' : ''}" style="left:${l}%;width:${Math.max(.6, h - l)}%"></div>
       ${l > 9 ? `<span class="v end" style="left:${l}%">${money(r.lo)}</span>` : ''}<span class="v ${cut || h > (l > 9 ? 84 : 58) ? 'in' : 'start'}" style="left:${h}%">${l > 9 ? '' : money(r.lo) + ' – '}${money(r.hi)}${cut ? ' →' : ''}</span>
       <div class="pt" style="left:${x(c.price)}%"></div>${r.dot != null ? `<div class="dot" style="left:${x(r.dot)}%;background:${r.dot >= c.price ? 'var(--mint)' : 'var(--rose)'}"></div>` : ''}</div></div>`;
@@ -66,7 +66,7 @@ function bridge(c) {
 
 function heat(g, c) {
   return `<p class="axislab">Rows: ${esc(g.down)}. Columns: ${esc(g.across)}. Outlined cell = base case; shading = above or below the ${money(c.price)} price.</p><div class="scroll"><table class="heat"><tr><th></th>${g.cols.map(x => `<th>${esc(x)}</th>`).join('')}</tr>
-  ${g.rows.map((r, i) => `<tr><th>${esc(r.h)}</th>${r.v.map((v, j) => { const t = v / c.price - 1, a = Math.min(Math.abs(t) / .6, 1) * .55 + .1; return `<td class="${g.base && g.base[0] === i && g.base[1] === j ? 'base' : ''}" style="background:rgba(${t >= 0 ? '127,224,181' : '255,143,163'},${a})">${esc(r.f[j] === '–' ? '$0.00' : r.f[j])}<small>${spct(t, 0)}</small></td>`; }).join('')}</tr>`).join('')}</table></div>${g.note ? `<p class="small" style="margin-top:8px">${esc(g.note)}</p>` : ''}`;
+  ${g.rows.map((r, i) => `<tr><th>${esc(r.h)}</th>${r.v.map((v, j) => { const t = v / c.price - 1, a = Math.min(Math.abs(t) / .6, 1) * .55 + .1; return `<td class="${g.base && g.base[0] === i && g.base[1] === j ? 'base' : ''}" style="background:rgba(${t >= 0 ? '31,122,92' : '180,72,61'},${a})">${esc(r.f[j] === '–' ? '$0.00' : r.f[j])}<small>${spct(t, 0)}</small></td>`; }).join('')}</tr>`).join('')}</table></div>${g.note ? `<p class="small" style="margin-top:8px">${esc(g.note)}</p>` : ''}`;
 }
 const sens = c => `<div class="tabs" role="group" aria-label="Sensitivity table">${c.grids.map((g, i) => `<button type="button" data-g="${i}" aria-pressed="${!i}">${esc(g.down.replace('Δ ', ''))} × ${esc(g.across.replace('Δ ', ''))}</button>`).join('')}</div><h3 id="gt"></h3><div id="heat"></div>`;
 function wireSens(c) {
@@ -99,17 +99,28 @@ const G = g => CO.filter(c => c.group === g);
 
 /* ---------- pages ---------- */
 const V = {};
+/* newest report in core coverage, shown at the top of the home page */
+function latest() {
+  const c = [...G('core')].sort((a, b) => b.valISO.localeCompare(a.valISO))[0];
+  const lo = Math.min(c.down, c.price), hi = Math.max(c.up, c.price), x = v => (4 + (v - lo) / (hi - lo) * 92).toFixed(2) + '%';
+  return `<aside class="latest" aria-label="Latest core report"><p class="small">Latest core report, valued ${esc(c.val)}</p><h2>${esc(c.research.headline)}</h2>
+    <div class="row"><strong>${esc(c.name)}</strong><span class="small">${esc(c.exchange)}: ${esc(c.ticker)}</span>${viewTag(c)}</div>
+    <dl><dt>Share price</dt><dd>${money(c.price)}</dd><dt>Base-case value</dt><dd>${money(c.base)}</dd><dt>Base vs. price</dt><dd>${vs(c.base, c.price)}</dd></dl>
+    <div class="rng" role="img" aria-label="Value per share from ${money(c.down)} to ${money(c.up)}, base case ${money(c.base)}, share price ${money(c.price)}"><i style="left:${x(c.down)};width:${((c.up - c.down) / (hi - lo) * 92).toFixed(2)}%"></i><u style="left:${x(c.price)}"></u><b style="left:${x(c.base)};background:${c.base >= c.price ? 'var(--mint)' : 'var(--rose)'}"></b>
+      <span style="left:${x(c.price)};top:-3px;transform:translateX(-50%)">Price</span><span style="left:${x(c.base)};top:-3px;transform:translateX(-50%)">Base</span><span style="left:${x(c.down)};top:42px">Downside ${money(c.down)}</span><span style="right:calc(100% - ${x(c.up)});top:42px">Upside ${money(c.up)}</span></div>
+    <div class="dl"><a class="main" href="#research-${c.id}">Read the report</a><a href="#${c.id}">See the model</a></div></aside>`;
+}
 V.home = () => {
-  app.innerHTML = `<section class="band home"><div class="wrap"><h1>I build equity valuation models from the financial statements up</h1>
-    <p class="lede">I'm ${esc(P.name)}, a third-year Honours Economics student at Wilfrid Laurier University and a Financial Equities Analyst with the Laurier Trading Group. Each valuation here links a full three-statement forecast to a discounted cash flow, a written investment thesis and a presentation.</p>
-    <div class="dl"><a class="main" href="#models">See the DCF models</a><a href="#research">Read the research</a><a href="#about">About me</a></div></div></section>
+  app.innerHTML = `<section class="band navy home"><div class="wrap home-top"><div><h1>Equity research built from the financial statements up</h1>
+    <p class="lede">The ${esc(P.club)} researches public companies and shares the full work behind each view. Every company we cover has a three-statement forecast, a discounted cash flow valuation, a written thesis and a presentation.</p>
+    <div class="dl"><a class="main" href="#models">See the DCF models</a><a href="#research">Read the research</a><a href="#about">About the club</a></div></div>${latest()}</div></section>
   ${band('Core coverage', `<p class="muted">Large and mid-size companies valued on their long-run cash flow.</p>${covTable(G('core'))}${overview(G('core'))}`)}
   ${band('Special situations', `<p class="muted">Very small companies where dilution, cash and the chance of failure matter more than growth. A standard DCF is not enough for these, so each model also values a wind-down or a total loss.</p>${covTable(G('special'))}`)}
   ${band('', `<div class="cols3"><a class="card" href="#valuation"><h3>Valuation analysis</h3><p>Football fields, sensitivity tables and scenarios for every company.</p></a><a class="card" href="#pitchbooks"><h3>Pitchbooks</h3><p>An eight-slide presentation for each valuation, built from the same model data.</p></a><a class="card" href="#methodology"><h3>Methodology</h3><p>How the models work, what was checked and what was not.</p></a></div>`)}`;
 };
 V.models = () => {
   const card = c => `<a class="card" href="#${c.id}"><div><h3>${esc(c.short)}</h3><span class="small">${esc(c.exchange)}: ${esc(c.ticker)}. ${esc(c.sector)}</span></div><div><span class="big ${c.base >= c.price ? 'up' : 'down'}">${spct(c.base / c.price - 1, 0)}</span><div class="small">Base case vs. share price</div></div><dl><dt>Share price</dt><dd>${money(c.price)}</dd><dt>Base-case value</dt><dd>${money(c.base)}</dd><dt>Probability-weighted</dt><dd>${money(c.weighted)}</dd><dt>${esc(c.rateName)}</dt><dd>${pdec(c.rate)}</dd><dt>Valued</dt><dd>${esc(c.val)}</dd></dl><span class="go">Open the model →</span></a>`;
-  app.innerHTML = `<section class="band"><div class="wrap"><h1>DCF models</h1><p class="lede">Open a company to see the forecast, cost of capital, sensitivity tables, scenarios and every tab of the workbook.</p></div></section>${band('Core coverage', `<div class="cards">${G('core').map(card).join('')}</div>`)}${band('Special situations', `<div class="cards">${G('special').map(card).join('')}</div>`)}`;
+  app.innerHTML = `<section class="band navy"><div class="wrap"><h1>DCF models</h1><p class="lede">Open a company to see the forecast, cost of capital, sensitivity tables, scenarios and every tab of the workbook.</p></div></section>${band('Core coverage', `<div class="cards">${G('core').map(card).join('')}</div>`)}${band('Special situations', `<div class="cards">${G('special').map(card).join('')}</div>`)}`;
 };
 function model(c) {
   const parts = [['forecast', 'Forecast'], ['value', 'Value per share'], ...(c.model ? [['rate', 'Cost of capital']] : []), ['sens', 'Sensitivity'], ['scen', 'Scenarios'], ['audit', 'Model audit'], ...(c.model ? [['tabs', 'Full model']] : []), ['sources', 'Sources']];
@@ -118,7 +129,7 @@ function model(c) {
     <div class="kpis six">${c.kpis.map(k => kpi(esc(k[0]), esc(k[1]), esc(k[2] || ''))).join('')}</div>${downloads(c)}
     <h3 style="margin-top:28px">Valuation summary, US$ per share</h3>${field(c)}</div></section>
   <nav class="sub" aria-label="Sections"><div class="wrap">${parts.map(([i, t]) => `<button type="button" data-to="s-${i}">${t}</button>`).join('')}</div></nav>
-  ${band('Forecast', `<p class="small">Purple bars are reported years; white bars are estimates (red when negative). ${c.unit === 'US$ k' ? 'US$ thousands' : 'US$ millions'}.</p><div class="charts">${c.charts.map((k, i) => `<div class="panel"><h3>${esc(c.fin[k].label)}</h3><div class="fig" id="bc${i}"></div></div>`).join('')}</div>${finTable(c)}${c.finNote ? `<p class="small" style="margin-top:10px">${esc(c.finNote)}</p>` : ''}`, 'forecast')}
+  ${band('Forecast', `<p class="small">Light blue bars are reported years; navy bars are estimates (red when negative). ${c.unit === 'US$ k' ? 'US$ thousands' : 'US$ millions'}.</p><div class="charts">${c.charts.map((k, i) => `<div class="panel"><h3>${esc(c.fin[k].label)}</h3><div class="fig" id="bc${i}"></div></div>`).join('')}</div>${finTable(c)}${c.finNote ? `<p class="small" style="margin-top:10px">${esc(c.finNote)}</p>` : ''}`, 'forecast')}
   ${band('From cash flows to value per share', `<div class="cols"><div><div class="wfhead"><span>${c.unit === 'US$ k' ? 'US$ thousands' : 'US$ millions'}, base case</span><span>Total</span><span>Per share</span></div>${bridge(c)}</div><div>${needs(c)}</div></div>`, 'value')}
   ${c.model ? band('Cost of capital', '<div id="rate"><p class="muted">Loading the model…</p></div>', 'rate') : ''}
   ${band('Sensitivity', sens(c), 'sens')}${band('Scenarios', scenarios(c) + scenTable(c), 'scen')}${band('Model audit', `<p class="muted">Checks run on December 26, 2026. Anything not done is marked as not performed.</p>${audit(c)}`, 'audit')}
@@ -149,10 +160,10 @@ function report(c) {
   const r = c.research, T = r.thesis, S = (id, t, b) => `<section id="r-s-${id}"><h2>${t}</h2>${b}</section>`;
   const yrs = c.years.map((y, i) => i).filter(i => i < 7), tb = (rows, cls = '') => `<div class="scroll"><table class="${cls}"><thead><tr>${rows[0].map(x => `<th>${plain(x)}</th>`).join('')}</tr></thead><tbody>${rows.slice(1).map(q => `<tr>${q.map(x => `<td>${x}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
   const th = [['Main argument', T.argument], ['Revenue growth drivers', T.growth], ['Competitive advantages', T.advantages], ['Industry trends', T.trends], ['Margin potential', T.margins], ['Upside and downside', T.valuation], ['Catalysts', T.catalysts], ['Principal risks', T.risks]];
-  return `<article class="paper"><header><div class="mast"><b>Equity research</b><span>${esc(c.sector)}</span><span>${esc(c.val)}</span></div>
+  return `<article class="paper"><header><div class="mast"><img src="img/logo.svg" alt="" width="46" height="46"><b>${esc(P.club)}</b><span>${esc(c.sector)}</span><span>${esc(c.val)}</span></div>
     <h1>${esc(r.headline)}</h1><p class="co"><strong>${esc(c.name)}</strong> (${esc(c.exchange)}: ${esc(c.ticker)})</p></header>
     <div class="first"><div>${S('exec', 'Executive summary', paras(r.exec))}<p class="key"><b>How to read this report.</b> Each paragraph is marked <em>Reported</em> (from a filing or named source), <em>Assumption</em> (a forecast input we chose) or <em>Our view</em> (opinion). Numbers in small type refer to the source list.</p></div>
-    <aside><div class="call ${c.viewCls}"><small>Our view</small><b>${esc(c.view)}</b></div><table><tbody>${[['Share price', money(c.price)], ['Base-case value', money(c.base)], ['Weighted value', money(c.weighted)], ['Weighted vs. price', spct(c.weighted / c.price - 1, 0)], ['Downside / upside', `${money(c.down)} / ${money(c.up)}`], ...(c.baseEx != null ? [['Base, exit multiple', money(c.baseEx)]] : []), [c.rateName, pdec(c.rate)], ...(c.g != null ? [['Terminal growth', pct(c.g)]] : []), ['52-week range', `${money(c.lo)} – ${money(c.hi)}`]].map(([a, b]) => `<tr><td>${esc(a)}</td><td>${b}</td></tr>`).join('')}</tbody></table><p class="by">${esc(P.name)}<br>${esc(P.email)}</p></aside></div>
+    <aside><div class="call ${c.viewCls}"><small>Our view</small><b>${esc(c.view)}</b></div><table><tbody>${[['Share price', money(c.price)], ['Base-case value', money(c.base)], ['Weighted value', money(c.weighted)], ['Weighted vs. price', spct(c.weighted / c.price - 1, 0)], ['Downside / upside', `${money(c.down)} / ${money(c.up)}`], ...(c.baseEx != null ? [['Base, exit multiple', money(c.baseEx)]] : []), [c.rateName, pdec(c.rate)], ...(c.g != null ? [['Terminal growth', pct(c.g)]] : []), ['52-week range', `${money(c.lo)} – ${money(c.hi)}`]].map(([a, b]) => `<tr><td>${esc(a)}</td><td>${b}</td></tr>`).join('')}</tbody></table><p class="by">${esc(P.club)}<br>${esc(P.name)}, ${esc(P.role)}<br>${esc(P.email)}</p></aside></div>
     ${S('overview', 'Company overview', paras(r.overview))}${S('business', 'Business model', paras(r.business))}${S('industry', 'Industry overview', paras(r.industry))}${S('comp', 'Competitive landscape', paras(r.competition))}
     ${S('history', 'Historical financial performance', paras(r.history) + `<div class="figs">${bars(c, c.charts[0])}${bars(c, c.charts[1])}</div>`)}
     ${S('growth', 'Revenue growth drivers', paras(r.growth))}${S('margins', 'Margin analysis', paras(r.margins))}
@@ -163,7 +174,7 @@ function report(c) {
     ${S('risks', 'Key risks', paras(r.risks))}${S('concl', 'Valuation conclusion', paras(r.conclusion))}
     ${S('limits', 'Model limitations', `<ul>${r.limitations.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`)}
     <section class="srcs"><h2>Sources</h2><ol>${c.sources.flatMap(g => g.items).map(i => `<li id="r-${i.n}" value="${i.n}">${srcItem(i)}</li>`).join('')}</ol><h3>Industry sources added for this report</h3><ul>${r.extra.map(i => `<li id="r-${i.n}"><b>${i.n}.</b> ${srcItem(i)}</li>`).join('')}</ul></section>
-    <footer>Prepared by ${esc(P.name)} with AI assistance; assumptions and conclusions reviewed by me. For educational purposes only; not investment advice.</footer></article>`;
+    <footer>Published by the ${esc(P.club)}. Prepared by ${esc(P.name)} with AI assistance; assumptions and conclusions reviewed by ${esc(P.name)}. For educational purposes only; not investment advice.</footer></article>`;
 }
 function paperField(c) {
   const R = c.football, dcf = R.filter(r => r.kind === 'dcf'), top = Math.max(c.price, ...dcf.map(r => r.hi)) * 1.15, W = 980, L = 330, h = 34, H = R.length * h + 40;
@@ -178,11 +189,11 @@ V.research = id => {
     return;
   }
   const row = c => `<a class="rrow" href="#research-${c.id}"><div><span class="small">${esc(c.short)} (${esc(c.ticker)}), ${esc(c.val)}</span><h3>${esc(c.research.headline)}</h3></div>${viewTag(c)}</a>`;
-  app.innerHTML = `<section class="band"><div class="wrap"><h1>Investment research</h1><p class="lede">One report per company. Each separates what the company reported from what I assumed and what I think, and names its sources.</p></div></section>${band('Core coverage', G('core').map(row).join(''))}${band('Special situations', G('special').map(row).join(''))}`;
+  app.innerHTML = `<section class="band navy"><div class="wrap"><h1>Investment research</h1><p class="lede">One report per company. Each separates what the company reported from what we assumed and what we think, and names its sources.</p></div></section>${band('Core coverage', G('core').map(row).join(''))}${band('Special situations', G('special').map(row).join(''))}`;
 };
 V.valuation = id => {
   const c = by[id];
-  if (!c) { app.innerHTML = `<section class="band"><div class="wrap"><h1>Valuation analysis</h1><p class="lede">Pick a company to see its valuation ranges, sensitivity tables and scenarios.</p>${picker('valuation', '')}</div></section>${band('Where each value sits against its price', overview(CO))}`; return; }
+  if (!c) { app.innerHTML = `<section class="band navy"><div class="wrap"><h1>Valuation analysis</h1><p class="lede">Pick a company to see its valuation ranges, sensitivity tables and scenarios.</p></div></section><section class="band"><div class="wrap">${picker('valuation', '')}</div></section>${band('Where each value sits against its price', overview(CO))}`; return; }
   app.innerHTML = `${tabs(c, 2)}<section class="band"><div class="wrap">${picker('valuation', c.id)}<h1>${esc(c.short)}: valuation ranges</h1><p class="lede">${esc(c.research.thesis.valuation)} The price was ${money(c.price)} on ${esc(c.val)}.</p>${field(c, true)}</div></section>
     ${band('Low, midpoint and high', rangeTable(c) + `<p class="small" style="margin-top:10px">Midpoint is halfway between low and high. "Our value" is the base case, or the probability-weighted value on the downside-to-upside row.</p>`)}
     ${band('Sensitivity', sens(c))}${band('Scenarios', scenarios(c))}${band('What the share price assumes', needs(c))}`;
@@ -190,13 +201,13 @@ V.valuation = id => {
 };
 V.pitchbooks = id => {
   const c = by[id] || CO[0];
-  app.innerHTML = `${by[id] ? tabs(c, 3) : ''}<section class="band"><div class="wrap"><h1>${by[id] ? esc(c.short) + ' pitchbook' : 'Pitchbooks'}</h1><p class="lede">${by[id] ? 'Eight slides' : 'An eight-slide presentation for each valuation'}, with editable charts and every figure taken from the model.</p>${picker('pitchbooks', c.id)}${downloads(c, ['pitch', 'report'])}
+  app.innerHTML = `${by[id] ? tabs(c, 3) : ''}<section class="band${by[id] ? '' : ' navy'}"><div class="wrap"><h1>${by[id] ? esc(c.short) + ' pitchbook' : 'Pitchbooks'}</h1><p class="lede">${by[id] ? 'Eight slides' : 'An eight-slide presentation for each valuation'}, with editable charts and every figure taken from the model.</p>${by[id] ? '' : '</div></section><section class="band"><div class="wrap">'}${picker('pitchbooks', c.id)}${downloads(c, ['pitch', 'report'])}
     <div class="slides">${[1, 2, 3, 4, 5, 6, 7, 8].map(i => `<img src="img/${c.id}-${i}.jpg" alt="${esc(c.short)} pitchbook, slide ${i}" width="1200" height="675" ${i > 2 ? 'loading="lazy"' : ''}>`).join('')}</div></div></section>`;
 };
 V.methodology = () => {
   const st = (c, n) => { const k = c.checks.find(q => q[0] === n); return k ? MARK[k[1]] : ['–', 'na']; };
   const five = CO, test = CO[0].checks.map(k => k[0]);
-  app.innerHTML = `<section class="band"><div class="wrap"><h1>Methodology</h1><p class="lede">How the models are built, where the numbers come from, and what was and was not checked.</p></div></section>
+  app.innerHTML = `<section class="band navy"><div class="wrap"><h1>Methodology</h1><p class="lede">How the models are built, where the numbers come from, and what was and was not checked.</p></div></section>
   ${band('How a model works', `<div class="cols prose"><ul><li><strong>Three linked statements.</strong> Reported history and a multi-year forecast run from one assumptions tab. A single switch moves every tab between base, upside and downside.</li><li><strong>Free cash flow.</strong> After-tax operating profit, plus depreciation, less capital spending and working capital, discounted from the valuation date with mid-year timing.</li><li><strong>Cost of capital.</strong> The capital asset pricing model with an average industry beta, adjusted for debt. Risk-free rates and risk premiums are dated in each model.</li></ul><ul><li><strong>Terminal value.</strong> The value-driver formula, where growth has to be paid for by reinvestment. An exit multiple is shown as a cross-check.</li><li><strong>Companies that may not survive.</strong> For HeartCore, Eshallgo and Compower, value is weighted by the chance of failure. That risk is not also added to the discount rate.</li><li><strong>Sensitivity.</strong> The four core models test the discount rate against growth. Every model then tests the assumptions that matter most for that company.</li></ul></div>`)}
   ${band('Rates, growth and reporting periods', `<div class="scroll"><table><thead><tr><th>Company</th><th>Valued</th><th>Reported periods used</th><th class="n">Discount rate</th><th class="n">Terminal growth</th><th class="n">Terminal value, share of enterprise value</th></tr></thead><tbody>${CO.map(c => `<tr><td><a href="#${c.id}">${esc(c.short)}</a></td><td>${esc(c.val)}</td><td>${c.years.filter(y => /A$/.test(y)).join(', ')}</td><td class="n">${pdec(c.rate)}</td><td class="n">${c.g == null ? 'None' : pct(c.g)}</td><td class="n">${c.tv == null ? '–' : pct(c.tv, 0)}</td></tr>`).join('')}</tbody></table></div><p class="small" style="margin-top:10px">Berkshire's rate is a blend; its four segments use 6.3% to 8.8%. HeartCore and Eshallgo are valued mainly on assets, and Compower has no terminal value.</p>`)}
   ${band('Model audit checklist', `<p class="muted">Run on December 26, 2026. A check is marked as passed only if it was actually performed.</p><div class="scroll"><table class="mx"><thead><tr><th>Check</th>${five.map(c => `<th>${esc(c.short.replace(' Hathaway', ''))}</th>`).join('')}</tr></thead><tbody>${test.map(t => `<tr><td>${esc(t)}</td>${five.map(c => `<td class="${st(c, t)[1]}">${st(c, t)[0]}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
@@ -206,11 +217,12 @@ V.methodology = () => {
   ${band('Sources', `<p class="muted">Every model lists its filings, market data and references with dates and links. Open a company to see them: ${CO.map(c => `<a href="#research-${c.id}">${esc(c.short)}</a>`).join(', ')}.</p>`)}`;
 };
 V.about = () => {
-  app.innerHTML = `<section class="band"><div class="wrap"><h1>${esc(P.name)}</h1><p class="lede">${esc(P.summary)}</p>
-    <div class="dl">${P.resume && !U.embedded ? `<a class="main" href="files/${encodeURIComponent(P.resume)}" download>Download my resume</a>` : ''}${P.linkedin ? `<a href="${esc(P.linkedin)}" target="_blank" rel="noopener">LinkedIn</a>` : ''}${P.github ? `<a href="${esc(P.github)}" target="_blank" rel="noopener">GitHub</a>` : ''}${P.email ? `<a href="mailto:${esc(P.email)}">${esc(P.email)}</a>` : ''}</div></div></section>
-  ${band('', `<div class="cols"><div><h2>Education</h2><p><strong>${esc(P.program)}</strong><br>${esc(P.university)}${P.location ? `<br><span class="small">Based in ${esc(P.location)}</span>` : ''}</p><h2 style="margin-top:28px">Career interests</h2><p>${P.interests.map(esc).join(', ')}</p></div><div><h2>Experience</h2>${P.experience.map(e => `<p><strong>${esc(e.role)}</strong><br>${esc(e.org)}<br><span class="small">${esc(e.dates)}</span></p>`).join('')}</div></div>`)}
-  ${band('Skills', `<div class="scroll"><table class="text"><tbody>${P.skills.map(s => `<tr><td>${esc(s.group)}</td><td>${esc(s.items)}</td></tr>`).join('')}</tbody></table></div>`)}
-  ${band('Projects', `<div class="cols3"><a class="card" href="#models"><h3>DCF valuations</h3><p>${CO.length} companies, each with a model, a research report and a pitchbook.</p></a>${P.projects.map(p => `<a class="card" href="${esc(p.url)}" target="_blank" rel="noopener"><h3>${esc(p.title)}</h3><p>${esc(p.text)}</p></a>`).join('')}</div>`)}`;
+  const N = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'][CO.length] || CO.length;
+  app.innerHTML = `<section class="band navy"><div class="wrap about-top"><div><h1>${esc(P.club)}</h1><p class="lede">${esc(P.clubSummary)}</p>
+    <p class="lede">The club started in ${esc(P.started)}. It has ${esc(P.members)} members and has covered ${N} companies so far.</p></div><img src="img/logo-light.svg" alt="Golden Oak tree logo" width="250" height="250"></div></section>
+  ${band('What we do', `<div class="cols prose"><ul><li><strong>Financial analysis.</strong> We link a company's three financial statements, forecast them under three scenarios and discount the cash flows to a value per share.</li><li><strong>Qualitative analysis.</strong> We study the business model, competitors, industry and main risks, and say what the market could be missing.</li></ul><ul><li><strong>Clear views.</strong> Each report ends in a conclusion and separates what the company reported from what we assume and what we think.</li><li><strong>Open work.</strong> Every model, summary, report and pitchbook can be downloaded, with its sources and known limits.</li></ul></div>`)}
+  ${band('What we cover', `<p class="muted">The club is working on new companies each week.</p><div class="scroll"><table class="text"><thead><tr><th>Company</th><th>Sector</th><th>Our view</th></tr></thead><tbody>${CO.map(c => `<tr><td><a href="#research-${c.id}">${esc(c.short)}</a></td><td>${esc(c.sector)}</td><td>${esc(c.view)}</td></tr>`).join('')}</tbody></table></div>`)}
+  ${band('Leadership', `${P.leaders.map(m => `<p><strong>${esc(m.name)}</strong><br><span class="small">${esc(m.role)}</span></p>`).join('')}`)}`;
 };
 
 /* ---------- routing ---------- */
@@ -223,12 +235,9 @@ function route() {
   nav.innerHTML = NAV.map(([k, t]) => `<a href="#${k}"${k === on ? ' aria-current="page"' : ''}>${t}</a>`).join('');
   const cur = nav.querySelector('[aria-current]'); if (cur) nav.scrollLeft = cur.offsetLeft - 60;
   window.scrollTo(0, 0);
-  if (h === 'nebius') {
-    app.innerHTML = '<section class="band"><div class="wrap"><p class="muted">Loading the model…</p></div></section>';
-    load('nebius').then(() => { if (here !== h) return; U.company(window.DCF.nebius); app.querySelector('.hero').insertAdjacentHTML('afterend', downloads(c)); app.insertAdjacentHTML('afterbegin', tabs(c, 0)); });
-  } else if (c) model(c); else V[on](id);
+  if (c) model(c); else V[on](id);
   const co = by[h] || by[id];
-  document.title = (co ? `${co.short} ${c ? 'DCF model' : { research: 'research report', valuation: 'valuation', pitchbooks: 'pitchbook' }[page] || ''}` : NAV.find(n => n[0] === on)[1]) + ` | ${P.name}`;
+  document.title = (co ? `${co.short} ${c ? 'DCF model' : { research: 'research report', valuation: 'valuation', pitchbooks: 'pitchbook' }[page] || ''}` : NAV.find(n => n[0] === on)[1]) + ` | ${P.club}`;
 }
 addEventListener('hashchange', route);
 route();
