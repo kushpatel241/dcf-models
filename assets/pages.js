@@ -2,7 +2,7 @@
 const U = window.UI, { esc, money, pct, spct, ud, kpi } = U;
 const CO = window.COVERAGE, by = Object.fromEntries(CO.map(c => [c.id, c])), P = window.PROFILE;
 const app = document.getElementById('app'), nav = document.getElementById('nav');
-const NAV = [['home', 'Home'], ['models', 'DCF Models'], ['research', 'Investment Research'], ['valuation', 'Valuation Analysis'], ['pitchbooks', 'Pitchbooks'], ['methodology', 'Methodology'], ['about', 'About']];
+const NAV = [['home', 'Home'], ['models', 'DCF Models'], ['research', 'Investment Research'], ['valuation', 'Valuation Analysis'], ['pitchbooks', 'Pitchbooks'], ['methodology', 'Methodology'], ['team', 'Meet the Team']];
 const plain = s => String(s).replace(/<[^>]+>/g, '');
 const pdec = v => v == null ? '–' : pct(v, 2);
 const vs = (v, p) => ud(v / p - 1, 0);
@@ -113,7 +113,7 @@ function latest() {
 V.home = () => {
   app.innerHTML = `<section class="band navy home"><div class="wrap home-top"><div><h1>Equity research built from the financial statements up</h1>
     <p class="lede">The ${esc(P.club)} researches public companies and shares the full work behind each view. Every company we cover has a three-statement forecast, a discounted cash flow valuation, a written thesis and a presentation.</p>
-    <div class="dl"><a class="main" href="#models">See the DCF models</a><a href="#research">Read the research</a><a href="#about">About the club</a></div></div>${latest()}</div></section>
+    <div class="dl"><a class="main" href="#models">See the DCF models</a><a href="#research">Read the research</a><a href="#team">Meet the team</a></div></div>${latest()}</div></section>
   ${band('Core coverage', `<p class="muted">Large and mid-size companies valued on their long-run cash flow.</p>${covTable(G('core'))}${overview(G('core'))}`)}
   ${band('Special situations', `<p class="muted">Very small companies where dilution, cash and the chance of failure matter more than growth. A standard DCF is not enough for these, so each model also values a wind-down or a total loss.</p>${covTable(G('special'))}`)}
   ${band('', `<div class="cols3"><a class="card" href="#valuation"><h3>Valuation analysis</h3><p>Football fields, sensitivity tables and scenarios for every company.</p></a><a class="card" href="#pitchbooks"><h3>Pitchbooks</h3><p>An eight-slide presentation for each valuation, built from the same model data.</p></a><a class="card" href="#methodology"><h3>Methodology</h3><p>How the models work, what was checked and what was not.</p></a></div>`)}`;
@@ -216,14 +216,14 @@ V.methodology = () => {
   ${band('Not completed yet', '<p class="muted">Comparable company analysis and precedent transaction analysis have not been done for any company. They are shown as not completed on the valuation pages rather than filled with placeholder numbers.</p>')}
   ${band('Sources', `<p class="muted">Every model lists its filings, market data and references with dates and links. Open a company to see them: ${CO.map(c => `<a href="#research-${c.id}">${esc(c.short)}</a>`).join(', ')}.</p>`)}`;
 };
-V.about = () => {
+V.team = () => {
   const N = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'][CO.length] || CO.length;
-  app.innerHTML = `<section class="band navy"><div class="wrap about-top"><div><h1>${esc(P.club)}</h1><p class="lede">${esc(P.clubSummary)}</p>
-    <p class="lede">The club started in ${esc(P.started)}. It has ${esc(P.members)} members and has covered ${N} companies so far.</p></div><img src="img/logo-light.svg" alt="Golden Oak tree logo" width="250" height="250"></div></section>
-  ${band('What we do', `<div class="cols prose"><ul><li><strong>Financial analysis.</strong> We link a company's three financial statements, forecast them under three scenarios and discount the cash flows to a value per share.</li><li><strong>Qualitative analysis.</strong> We study the business model, competitors, industry and main risks, and say what the market could be missing.</li></ul><ul><li><strong>Clear views.</strong> Each report ends in a conclusion and separates what the company reported from what we assume and what we think.</li><li><strong>Open work.</strong> Every model, summary, report and pitchbook can be downloaded, with its sources and known limits.</li></ul></div>`)}
-  ${band('What we cover', `<p class="muted">The club is working on new companies each week.</p><div class="scroll"><table class="text"><thead><tr><th>Company</th><th>Sector</th><th>Our view</th></tr></thead><tbody>${CO.map(c => `<tr><td><a href="#research-${c.id}">${esc(c.short)}</a></td><td>${esc(c.sector)}</td><td>${esc(c.view)}</td></tr>`).join('')}</tbody></table></div>`)}
-  ${band('Leadership', `${P.leaders.map(m => `<p><strong>${esc(m.name)}</strong><br><span class="small">${esc(m.role)}</span></p>`).join('')}`)}`;
+  const ini = n => n.split(' ').map(w => w[0]).join('');
+  app.innerHTML = `<section class="band navy"><div class="wrap about-top"><div><h1>Meet the team</h1><p class="lede">${esc(P.clubSummary)}</p>
+    <p class="lede">The ${esc(P.club)} started in ${esc(P.started)}. It has ${esc(P.members)} members and has covered ${N} companies so far.</p></div><img src="img/logo-light.svg" alt="Golden Oak tree logo" width="250" height="250"></div></section>
+  ${band('', `<div class="team">${P.team.map(m => `<div class="member"><span class="ini" aria-hidden="true">${esc(ini(m.name))}</span><h3>${esc(m.name)}</h3><span class="role">${esc(m.role)}</span><p>${esc(m.line)}</p>${m.url ? `<a href="${esc(m.url)}" target="_blank" rel="noopener">LinkedIn</a>` : ''}</div>`).join('')}</div>`)}`;
 };
+V.about = V.team;
 
 /* ---------- routing ---------- */
 let here = '';
@@ -231,7 +231,7 @@ function route() {
   U.clear();
   const h = location.hash.slice(1) || 'home', i = h.indexOf('-'), page = i > 0 ? h.slice(0, i) : h, id = i > 0 ? h.slice(i + 1) : '';
   here = h;
-  const c = by[h], on = c ? 'models' : V[page] ? page : 'home';
+  const c = by[h], on = c ? 'models' : V[page] ? (page === 'about' ? 'team' : page) : 'home';
   nav.innerHTML = NAV.map(([k, t]) => `<a href="#${k}"${k === on ? ' aria-current="page"' : ''}>${t}</a>`).join('');
   const cur = nav.querySelector('[aria-current]'); if (cur) nav.scrollLeft = cur.offsetLeft - 60;
   window.scrollTo(0, 0);
