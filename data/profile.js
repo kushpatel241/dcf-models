@@ -6,7 +6,7 @@ window.PROFILE = {
   clubSummary: 'We research public companies and publish the full work: the model, the written report and the presentation behind each view.',
   /* Meet the Team. Copy a line to add someone; put a comma after every line except the last. Leave url as '' for no LinkedIn link. */
   team: [
-    { name: 'Kush Patel', role: 'Co-Founder', line: 'Builds the club\'s three-statement and DCF valuation models.', url: '' },
+    { name: 'Kush Patel', role: 'Co-Founder', line: 'Honours Economics at Laurier. Equities analyst at Laurier Trading Group; previously a research analyst at Extern.', url: 'https://www.linkedin.com/in/kush-patel889/' },
     { name: 'Ethan Anandarajah', role: 'Co-Founder', line: 'BBA Finance at Laurier. Global Markets analyst at RBC Capital Markets; previously Wealthsimple.', url: 'https://www.linkedin.com/in/ethan-anandarajah/' },
     { name: 'Jainil Shah', role: 'Senior Analyst', line: 'BBA at Laurier. Incoming at IMCO; previously Libro Credit Union and Canada Post.', url: 'https://www.linkedin.com/in/jainil--shah/' },
     { name: 'Dhyey Patel', role: 'Senior Analyst', line: 'BBA Finance at Laurier and Math & CS at Waterloo. Technology consultant at BDO.', url: 'https://www.linkedin.com/in/pdhyey/' },
